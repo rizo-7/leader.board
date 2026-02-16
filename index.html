@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Student Leaderboard</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 1000px; margin: auto; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 8px 30px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #1a73e8; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { background: #1a73e8; color: white; padding: 12px; }
+        td { padding: 12px; border-bottom: 1px solid #eee; text-align: center; }
+        tr:first-child { background: #fff9c4; font-weight: bold; font-size: 1.1em; } /* Winner highlight */
+        .total { font-weight: bold; color: #d93025; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🏆 Student Leaderboard</h1>
+    <div id="loading">Updating scores...</div>
+    <table id="leaderboard" style="display:none;">
+        <thead>
+            <tr id="headerRow">
+                <th>Rank</th>
+                <th>Name</th>
+                </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+</div>
+
+<script>
+    // 1. REPLACE THIS WITH YOUR ID
+    const sheetId = '1fVfkGJEBVGyr0TQtcgrVaUOKR6CeDiOtdeMCDGBLVfM'; 
+    const csvURL = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv`;
+
+    async function updateLeaderboard() {
+        try {
+            const response = await fetch(csvURL);
+            const text = await response.text();
+            const rows = text.split('\n').slice(1); // Skip header row
+
+            let students = rows.map(row => {
+                const cols = row.split(',');
+                if (cols.length < 2) return null;
+                
+                // Name (Col 0), Days 1-12 (Cols 1-12), Total (Col 13)
+                const dayScores = cols.slice(1, 13);
+                const totalScore = parseFloat(cols[13]) || 0;
+
+                return { name: cols[0], scores: dayScores, total: totalScore };
+            }).filter(s => s !== null);
+
+            // SORT: Highest total at the top
+            students.sort((a, b) => b.total - a.total);
+
+            render(students);
+        } catch (e) {
+            document.getElementById('loading').innerText = "Error: Make sure 'Anyone with link' is enabled.";
+        }
+    }
+
+    function render(data) {
+        const header = document.getElementById('headerRow');
+        const tbody = document.getElementById('tableBody');
+        
+        // Add headers once
+        if(header.children.length <= 2) {
+            for(let i=1; i<=12; i++) header.innerHTML += <th>D${i}</th>;
+            header.innerHTML += <th>Total</th>;
+        }
+
+        tbody.innerHTML = data.map((s, i) => `
+            <tr>
+                <td>${i + 1}</td>
+                <td style="text-align:left">${s.name}</td>
+                ${s.scores.map(score => <td>${score}</td>).join('')}
+                <td class="total">${s.total}</td>
+            </tr>
+        `).join('');
+
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('leaderboard').style.display = 'table';
+    }
+
+    updateLeaderboard();
+</script>
+</body>
+</html>
